@@ -442,7 +442,7 @@ body{font-family:-apple-system,'PingFang SC','Hiragino Sans GB',sans-serif;backg
           <span class="settings-row-label">API Key</span>
           <input type="password" class="settings-input" id="api-key-input" placeholder="sk-..." autocomplete="off">
         </div>
-        <div class="settings-row"><span class="settings-row-label">模型</span><span class="settings-row-value">deepseek-chat</span></div>
+        <div class="settings-row"><span class="settings-row-label">模型</span><span class="settings-row-value">deepseek-v4-pro</span></div>
       </div>
       <div style="margin-top:8px;font-size:12px;color:var(--text3);line-height:1.7;padding:0 2px;">API Key 仅保存在本设备，不会上传。</div>
     </div>
@@ -1030,7 +1030,7 @@ async function callDeepSeek(apiKey, system, user, maxTokens, temperature) {
   const resp = await fetch('https://api.deepseek.com/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-    body: JSON.stringify({ model: 'deepseek-chat', messages: [{ role:'system', content:system }, { role:'user', content:user }], temperature, max_tokens: maxTokens })
+    body: JSON.stringify({ model: 'deepseek-v4-pro', messages: [{ role:'system', content:system }, { role:'user', content:user }], temperature, max_tokens: maxTokens })
   });
   if (!resp.ok) { const e = await resp.json().catch(()=>({})); throw new Error(e.error?.message || `HTTP ${resp.status}`); }
   const data = await resp.json();
@@ -1042,7 +1042,7 @@ async function callDeepSeekMulti(apiKey, messages, maxTokens, temperature) {
   const resp = await fetch('https://api.deepseek.com/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-    body: JSON.stringify({ model: 'deepseek-chat', messages, temperature, max_tokens: maxTokens })
+    body: JSON.stringify({ model: 'deepseek-v4-pro', messages, temperature, max_tokens: maxTokens })
   });
   if (!resp.ok) { const e = await resp.json().catch(()=>({})); throw new Error(e.error?.message || `HTTP ${resp.status}`); }
   const data = await resp.json();
