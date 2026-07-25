@@ -1000,7 +1000,7 @@ async function fetchReaderResponse(diary, reader, apiKey) {
     .sort((a,b) => b.createdAt - a.createdAt).slice(0, 5);
   let ctx = recent.length ? '\n\n近期日记参考（帮助理解你的状态脉络）：\n' + recent.map(d => `[${formatDateShort(d.createdAt)}] ${d.title||'无标题'}: ${stripHtml(d.body).slice(0,200)}`).join('\n') : '';
   const content = `以下是今天的日记：\n\n标题：${diary.title||'无标题'}\n\n${stripHtml(diary.body)}${ctx}`;
-  return callDeepSeek(apiKey, reader.prompt, content, 800, 0.9);
+  return callDeepSeek(apiKey, reader.prompt, content, 2000, 0.9);
 }
 
 async function fetchExtract(diary, apiKey, type) {
