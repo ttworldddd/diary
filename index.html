@@ -442,14 +442,14 @@ body{font-family:-apple-system,'PingFang SC','Hiragino Sans GB',sans-serif;backg
           <span class="settings-row-label">API Key</span>
           <input type="password" class="settings-input" id="api-key-input" placeholder="sk-..." autocomplete="off">
         </div>
-        <div class="settings-row"><span class="settings-row-label">模型</span><span class="settings-row-value">deepseek-v4-pro</span></div>
+        <div class="settings-row" style="cursor:pointer;" onclick="cycleModel()"><span class="settings-row-label">模型</span><span class="settings-row-value" id="model-value">DeepSeek-V4.1-Flash</span></div>
       </div>
       <div style="margin-top:8px;font-size:12px;color:var(--text3);line-height:1.7;padding:0 2px;">API Key 仅保存在本设备，不会上传。</div>
     </div>
     <div class="settings-section">
       <div class="settings-label">数据</div>
       <div class="settings-card">
-        <div class="settings-row"><span class="settings-row-label">版本</span><span class="settings-row-value">2.6.0</span></div>
+        <div class="settings-row"><span class="settings-row-label">版本</span><span class="settings-row-value">2.6.1</span></div>
         <div class="settings-row" style="cursor:pointer;" onclick="exportAllData()">
           <span class="settings-row-label">导出全部数据</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -561,6 +561,32 @@ let currentDiaryId = null;
 let currentReader = 'nuanjiang';
 let ledgerAddType = 'expense';
 let settings = {};
+
+// ===== 模型配置（唯一数据源，切换后存 IndexedDB）=====
+const MODEL_OPTIONS = [
+  { id: 'deepseek-flash',  name: 'DeepSeek-V4.1-Flash', desc: '最新 · 1M 上下文 · 支持读图' },
+  { id: 'deepseek-v4-pro', name: 'DeepSeek-V4-Pro',     desc: '更强推理 · 纯文本' }
+];
+const DEFAULT_MODEL = 'deepseek-flash';
+function currentModel() {
+  return MODEL_OPTIONS.some(m => m.id === settings.model) ? settings.model : DEFAULT_MODEL;
+}
+function modelName() {
+  const m = MODEL_OPTIONS.find(m => m.id === currentModel());
+  return m ? m.name : currentModel();
+}
+function refreshModelRow() {
+  const el = document.getElementById('model-value');
+  if (el) el.textContent = modelName();
+}
+async function cycleModel() {
+  const idx = MODEL_OPTIONS.findIndex(m => m.id === currentModel());
+  const next = MODEL_OPTIONS[(idx + 1) % MODEL_OPTIONS.length];
+  settings.model = next.id;
+  await dbPut('settings', { key: 'model', value: next.id });
+  refreshModelRow();
+  showToast('已切换为 ' + next.name);
+}
 
 const READERS = {
   nuanjiang: { name:'暖姜', role:'温柔读者', icon:'🍵',
@@ -1026,11 +1052,19 @@ async function fetchExtract(diary, apiKey, type) {
   } catch { return []; }
 }
 
+// 构建请求体：V4.1-Flash 是推理模型，日记/聊天场景用 low effort
+// （响应快、不让思考 token 挤占 max_tokens 的正文额度）；V4-Pro 不支持该参数，不加
+function buildPayload(messages, maxTokens, temperature) {
+  const payload = { model: currentModel(), messages, temperature, max_tokens: maxTokens };
+  if (currentModel() === 'deepseek-flash') payload.reasoning_effort = 'low';
+  return payload;
+}
+
 async function callDeepSeek(apiKey, system, user, maxTokens, temperature) {
   const resp = await fetch('https://api.deepseek.com/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-    body: JSON.stringify({ model: 'deepseek-v4-pro', messages: [{ role:'system', content:system }, { role:'user', content:user }], temperature, max_tokens: maxTokens })
+    body: JSON.stringify(buildPayload([{ role:'system', content:system }, { role:'user', content:user }], maxTokens, temperature))
   });
   if (!resp.ok) { const e = await resp.json().catch(()=>({})); throw new Error(e.error?.message || `HTTP ${resp.status}`); }
   const data = await resp.json();
@@ -1042,7 +1076,7 @@ async function callDeepSeekMulti(apiKey, messages, maxTokens, temperature) {
   const resp = await fetch('https://api.deepseek.com/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-    body: JSON.stringify({ model: 'deepseek-v4-pro', messages, temperature, max_tokens: maxTokens })
+    body: JSON.stringify(buildPayload(messages, maxTokens, temperature))
   });
   if (!resp.ok) { const e = await resp.json().catch(()=>({})); throw new Error(e.error?.message || `HTTP ${resp.status}`); }
   const data = await resp.json();
@@ -1358,10 +1392,13 @@ async function delPlan(id) {
 async function loadSettings() {
   const apiKeyRec = await dbGet('settings', 'apiKey');
   const defaultReaderRec = await dbGet('settings', 'defaultReader');
+  const modelRec = await dbGet('settings', 'model');
   settings.apiKey = apiKeyRec?.value || '';
   settings.defaultReader = defaultReaderRec?.value || 'nuanjiang';
+  settings.model = modelRec?.value || DEFAULT_MODEL;
   document.getElementById('api-key-input').value = settings.apiKey;
   document.querySelectorAll('.reader-option').forEach(el => el.classList.toggle('active', el.dataset.reader === settings.defaultReader));
+  refreshModelRow();
   loadSyncStatus();
 }
 
